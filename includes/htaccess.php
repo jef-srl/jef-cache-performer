@@ -82,7 +82,7 @@ function jef_cache_ht_deny_rules() {
 	$out = array();
 	foreach ( (array) ( get_option( 'jef_cache_htaccess', array() )['file'] ?? array() ) as $path => $f ) {
 		$dir = dirname( $path );
-		if ( 'cartella vietata' === $f['tipo'] && '/' !== $dir && preg_match( '#^[\w/. @+-]+$#', $dir ) ) {
+		if ( 'cartella vietata' === $f['tipo'] && '/' !== $dir && preg_match( '#^[\w/. @+-]+$#D', $dir ) ) {
 			$out[] = 'if ($uri ~* "^' . preg_quote( $dir ) . '(/|$)") { return 403; }';
 		}
 	}

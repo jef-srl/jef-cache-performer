@@ -29,6 +29,8 @@ add_action('rest_api_init',function(){ register_rest_route('prova/v1','/lista',[
 if(is_file(ABSPATH.'sessione')) add_action('init',function(){ @session_start(); });
 if(($_GET['blocca']??'')==='1'){ http_response_code(429); exit; }
 add_action('wp_footer',function(){ echo '<i id="n">'.wp_create_nonce('x').'</i>'; });
+add_action('rest_api_init',function(){ foreach(['eco','altra'] as $n) register_rest_route('prova/v1','/'.$n,['methods'=>'GET, POST','permission_callback'=>'__return_true','callback'=>fn($r)=>['r'=>$n,'m'=>$r->get_method(),'p'=>$r->get_params()]]); });
+if(is_file(ABSPATH.'riflette')) add_action('wp_footer',function(){ if(isset($_GET['chi'])) $_SESSION['chi']=$_GET['chi']; echo 'chi='.($_SESSION['chi']??'').' url='.rawurldecode($_SERVER['REQUEST_URI']).' host='.($_SERVER['HTTP_X_FORWARDED_HOST']??''); });
 X
 chown sito: wp-content/mu-plugins/zz-prova.php
 
@@ -62,10 +64,10 @@ chmod 600 $L/*; e "log non leggibili: nessuna percentuale" "0 13 -" "$(w eval "$
 
 echo "== .htaccess"
 mkdir -p wp-content/uploads/allegati; echo x > wp-content/uploads/allegati/cv.pdf; printf 'Order deny,allow\nDeny from all\n' > wp-content/uploads/allegati/.htaccess
-printf 'Redirect 301 /a /b\nDeny from 10.20.30.40\n' > wp-content/uploads/.htaccess; chown -R sito: wp-content/uploads
+printf 'Redirect 301 /a /b\nDeny from 10.20.30.40\nSetEnv DB_PASS segretissimo\n' > wp-content/uploads/.htaccess; chown -R sito: wp-content/uploads
 e "senza regola è pubblico" "200 nginx" "$(g $B/wp-content/uploads/allegati/cv.pdf)"
 w jef-cache htaccess >/dev/null; blocco; e "la regola generata lo vieta" "403 nginx" "$(g $B/wp-content/uploads/allegati/cv.pdf)"
-e "indirizzi IP nascosti nel rapporto" "1 0" "$(w jef-cache rapporto > /tmp/r; grep -c 'Deny from \[IP\]' /tmp/r) $(grep -c '10\.20\.30' /tmp/r)"
+e "indirizzi IP nascosti nel rapporto" "1 0" "$(w jef-cache rapporto > /tmp/r; grep -c 'Deny from \[IP\]' /tmp/r) $(grep -c '10\.20\.30\|segretissimo' /tmp/r)"
 
 echo "== bacheca"
 w user create ed ed@example.com --role=editor --user_pass=ed --quiet; entra a; entra ed
@@ -103,6 +105,21 @@ NN=$(sed -n 's/.*<i id="n">\([a-z0-9]*\).*/\1/p' /tmp/o); e "nonce lungo solo pe
 w rewrite structure '/%postname%' --quiet; w w3-total-cache option set pgcache.purge.pages sample-page --type=array >/dev/null
 c $B/sample-page; A=$(ls $P/sample-page 2>/dev/null | grep -c 'html$'); w post update 1 --post_title=Z --quiet; e "Additional pages senza barra finale" "1 0" "$A $(ls $P/sample-page 2>/dev/null | grep -c 'html$')"
 w rewrite structure '/%postname%/' --quiet
+
+echo "== sicurezza: nessuno decide cosa ricevono gli altri"
+opz '["c404"=>true,"rest"=>true,"sessione"=>true,"rest_rotte"=>"/prova/v1/eco a\n/prova/v1/altra a"]'; sleep 3; E=$B/wp-json/prova/v1/eco
+c -H 'X-HTTP-Method-Override: POST' "$E?a=1"; g "$E?a=1" >/dev/null; e "metodo cambiato con un header" 1 "$(grep -c '"m":"GET"' /tmp/o)"
+c -X GET -H 'Content-Type: application/json' -d '{"a":"rubato"}' "$E?a=2"; g "$E?a=2" >/dev/null; e "corpo dentro una GET" 0 "$(grep -c rubato /tmp/o)"
+c "$E?rest_route=/prova/v1/altra&a=3"; g "$E?a=3" >/dev/null; e "rotta scambiata con rest_route" 1 "$(grep -c '"r":"eco"' /tmp/o)"
+touch sessione riflette
+c -b PHPSESSID=abc123 "$B/?s=x&chi=Mario"; c -b PHPSESSID=abc123 $B/sample-page/; g $B/sample-page/ >/dev/null; e "dati di sessione nella pagina" 0 "$(grep -c Mario /tmp/o)"
+c -b PHPSESSID=abc123 $B/no-uno/; g $B/no-uno/ >/dev/null; e "dati di sessione nel 404" 0 "$(grep -c Mario /tmp/o)"
+w eval 'jef_cache_clear();'; c $B/no-ciao-uno/; c $B/no-due/; g $B/no-due/ >/dev/null; e "indirizzo di un altro nel 404" 0 "$(grep -c 'ciao' /tmp/o)"
+w eval 'jef_cache_clear();'; c -H 'X-Forwarded-Host: cattivo.example' $B/no-tre/; g $B/no-tre/ >/dev/null; e "host falso nel 404" 0 "$(grep -c cattivo /tmp/o)"
+rm sessione riflette
+c -g --request-target '/<<??php' $B/; e "niente codice PHP nel registro" 0 "$(tail -q -n +2 $C/jef-registro/php-*.php | grep -c '<?')"
+for i in 1 2 3; do c "$B/wp-admin/admin-ajax.php?action=inventata$i"; done; e "azioni inventate: una voce sola" 1 "$(cut -f5 $C/jef-registro/php-*.php | grep admin-ajax | grep -v heartbeat | sort -u | wc -l)"
+c "$B/?s=x&eyJhbGciOiJIUzI1NiJ9eyJhbGciOiJIUzI1NiJ9eyJhbGciOiJI"; e "codici lunghi nella query non registrati" 0 "$(grep -c eyJhbGci $C/jef-registro/php-*.php)"
 
 echo "== aggiornamento, disattivazione, eliminazione"
 mkdir -p /tmp/n /tmp/repo2 && cp -r /repo/{jef-cache-tuner.php,uninstall.php,includes,mu,nginx,vendor,scripts} /tmp/repo2/; sed -i -E 's/^( \* Version: +).*/\199.0.0/' /tmp/repo2/jef-cache-tuner.php; sed -i -E "s/(JEF_CACHE_VER +?= ')[^']+/\199.0.0/" /tmp/repo2/includes/avvio.php; echo '// nuovo' >> /tmp/repo2/mu/00-jef-cache.php

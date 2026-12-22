@@ -19,7 +19,7 @@ function jef_cache_mu_ok() {
 
 function jef_cache_activate() {
 	if ( is_multisite() ) {
-		wp_die( 'JEF Cache non supporta WordPress multisite.', '', array( 'back_link' => true ) );
+		wp_die( 'JEF Cache Performer non supporta WordPress multisite.', '', array( 'back_link' => true ) );
 	}
 	jef_cache_mu_ok();
 }

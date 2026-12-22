@@ -3,7 +3,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const JEF_CACHE_VER  = '0.9.0'; // uguale a quella in jef-cache.php: lo controlla il rilascio
+const JEF_CACHE_VER  = '0.9.1'; // uguale a quella in jef-cache-performer.php: lo controlla il rilascio
 const JEF_CACHE_DATI = WP_CONTENT_DIR . '/cache/jef-registro'; // registri e misure
 const JEF_CACHE_FILE = WP_CONTENT_DIR . '/cache/jef';          // REST e 404 salvati
 

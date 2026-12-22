@@ -20,11 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: composer install --no-dev --no-interaction --prefer-dist
-      - name: Crea jef-cache.zip e info.json
+      - name: Crea jef-cache-performer.zip e info.json
         run: scripts/pacchetto.sh dist "${GITHUB_REF_NAME#v}"
       - name: Pubblica
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           case "$GITHUB_REF_NAME" in *-*) tipo=--prerelease ;; *) tipo=--latest ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/jef-cache.zip dist/info.json --title "$GITHUB_REF_NAME" --generate-notes --verify-tag "$tipo"
+          gh release create "$GITHUB_REF_NAME" dist/jef-cache-performer.zip dist/info.json --title "$GITHUB_REF_NAME" --generate-notes --verify-tag "$tipo"

@@ -5,6 +5,7 @@ services:
     tmpfs: /var/lib/mysql
     healthcheck: { test: [CMD, healthcheck.sh, --connect, --innodb_initialized], interval: 2s, retries: 60 }
   sito:
+    image: "jefcache-sito:${PHP:-8.3}"
     build: { context: ., args: { PHP: "${PHP:-8.3}" } }
     depends_on: { db: { condition: service_healthy } }
     volumes: [ "..:/repo:ro" ]

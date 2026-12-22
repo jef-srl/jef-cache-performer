@@ -13,13 +13,16 @@ opz() { w eval "jef_cache_set($1);"; }
 
 entra() { rm -f /tmp/$1; c -c /tmp/$1 $B/wp-login.php; c -c /tmp/$1 -b /tmp/$1 -d "log=$1&pwd=$1&testcookie=1" $B/wp-login.php; }
 
+# wordpress.org a volte rifiuta: si riprova per un paio di minuti.
+scarica() { curl -fsSL --retry 8 --retry-all-errors --retry-max-time 150 -o "$2" "$1" && chmod a+r "$2"; }
+
 echo "== installazione"
 grep -q test.local /etc/hosts || echo '127.0.0.1 test.local' >> /etc/hosts
 chown sito: /var/www/vhosts/test.local $R; cd $R || exit 1
-curl -sSL https://wordpress.org/latest.tar.gz | runuser -u sito -- tar xz --strip-components=1; w config create --dbname=wp --dbuser=root --dbpass=prova --dbhost=db --quiet
+scarica https://wordpress.org/latest.tar.gz /tmp/wp.tgz && runuser -u sito -- tar xzf /tmp/wp.tgz --strip-components=1; w config create --dbname=wp --dbuser=root --dbpass=prova --dbhost=db --quiet
 w core install --url=$B --title=T --admin_user=a --admin_password=a --admin_email=a@example.com --skip-email --quiet
 w rewrite structure '/%postname%/' --quiet; w config set DISABLE_WP_CRON true --raw --quiet
-w plugin install w3-total-cache --activate --quiet; w plugin is-active w3-total-cache || { echo 'Installazione di WordPress o W3TC fallita'; exit 1; }; w post generate --count=10 --quiet
+scarica https://downloads.wordpress.org/plugin/w3-total-cache.zip /tmp/w3tc.zip && w plugin install /tmp/w3tc.zip --activate --quiet; w plugin is-active w3-total-cache || { echo 'Installazione di WordPress o W3TC fallita'; exit 1; }; w post generate --count=10 --quiet
 bash /repo/scripts/pacchetto.sh /tmp/dist > /tmp/versione; chmod -R a+rX /tmp/dist; e "pacchetto creato" "" "$(sed 's/[0-9.]//g' /tmp/versione)"
 w plugin install /tmp/dist/jef-cache-tuner.zip --activate --quiet
 e "mini mu-plugin installato" sì "$(cmp -s wp-content/mu-plugins/00-jef-cache.php /repo/mu/00-jef-cache.php && echo sì)"

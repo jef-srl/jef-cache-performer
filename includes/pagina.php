@@ -20,7 +20,7 @@ add_action( 'admin_post_jef_cache', static function () {
 		case 'regole_w3tc':
 			if ( jef_cache_w3tc_on() ) {
 				$err = 'base' === $do ? jef_cache_w3tc_apply() : ( 'ripristina' === $do ? jef_cache_w3tc_restore() : jef_cache_w3tc_rules() );
-				$msg = $err ? 'W3TC non ha potuto scrivere tutto: ' . $err : 'Fatto. Le regole nginx vanno riapplicate in Plesk se sono cambiate.';
+				$msg = $err ? 'W3TC non ha potuto scrivere tutto: ' . $err : 'Fatto. Controlla lo stato in Regole nginx in Plesk.';
 			}
 			break;
 		case 'correzioni':
@@ -33,19 +33,20 @@ add_action( 'admin_post_jef_cache', static function () {
 			jef_cache_clear();
 			break;
 		case 'regole_sito':
-			jef_cache_set( array( 'regole_sito' => trim( str_replace( "\r", '', (string) wp_unslash( $_POST['regole_sito'] ?? '' ) ) ) ) );
+			if ( false !== strpos( (string) wp_unslash( $_POST['regole_sito'] ?? '' ), 'generato da Strumenti > Cache statica' ) ) {
+				$msg = 'Non salvato: hai incollato il testo già generato dal pannello. Qui vanno solo le regole proprie del sito.';
+				break;
+			}
+			jef_cache_set( array( 'regole_sito' => jef_cache_site_rules( (string) wp_unslash( $_POST['regole_sito'] ?? '' ) ) ) );
 			break;
 		case 'confermate':
 			jef_cache_set( array( 'regole_attive' => jef_cache_block_hash() ) );
 			jef_cache_ht_accept();
-			jef_cache_nginx_test( true );
+			$r   = jef_cache_nginx_test( true );
+			$msg = true === $r ? 'Tutto a posto: nginx serve le pagine salvate.' : ( false === $r ? 'Annotato, ma nginx NON serve ancora le pagine salvate: controlla di aver incollato tutto il testo e premuto Applica in Plesk.' : 'Annotato, ma la prova non è riuscita: il sito non risponde a se stesso.' );
 			break;
 		case 'htaccess':
 			jef_cache_ht_scan();
-			break;
-		case 'prova':
-			$r   = jef_cache_nginx_test( true );
-			$msg = true === $r ? 'nginx serve le pagine salvate da W3TC.' : ( false === $r ? 'nginx NON serve le pagine salvate da W3TC: le serve PHP.' : 'Prova non riuscita: il sito non risponde a se stesso.' );
 			break;
 	}
 	set_transient( 'jef_cache_msg_' . get_current_user_id(), $msg, 60 );
@@ -174,16 +175,26 @@ function jef_cache_page() {
 	jef_cache_button( 'htaccess', 'Cerca i file .htaccess' );
 	echo '</p>';
 
-	$state = array( 'mai' => 'mai confermate', 'cambiate' => 'CAMBIATE dopo l\'ultima conferma: vanno riapplicate', 'attuali' => 'aggiornate' );
-	echo '<h2>Regole nginx</h2><p>Stato: <strong>' . esc_html( $state[ jef_cache_block_state() ] ) . '</strong>. Serve un amministratore di Plesk: dominio → Impostazioni Apache e nginx → Direttive nginx aggiuntive. Il blocco sostituisce quelli di JEF e W3TC già presenti, compreso un eventuale <code>include</code> di nginx.conf. Le regole di W3TC sono copiate qui dentro: quando cambiano, il blocco va incollato di nuovo.</p>';
+	$state = jef_cache_block_state();
+	echo '<h2>Regole nginx in Plesk</h2><p style="max-width:1100px">nginx può servire da solo le pagine salvate, ma deve sapere dove trovarle. Qui trovi il testo già pronto: lo incolla in Plesk un amministratore, una volta sola.</p>';
+	echo '<div class="notice inline notice-' . ( 'attuali' === $state ? 'success' : 'warning' ) . '" style="max-width:1075px;margin:0 0 1em"><p><strong>' . esc_html( jef_cache_block_advice() ) . '</strong></p></div>';
+
+	echo '<h3>1. Conserva le regole che hai già</h3><p style="max-width:1100px">La prima volta, copia qui tutto quello che c\'è ora in Plesk, nelle Direttive nginx aggiuntive (redirect, immagini, accessi). Finirà in cima al testo del passaggio 2. Le righe doppie di W3 Total Cache e dei permalink vengono tolte da sole. Se in Plesk non c\'è nulla, salta questo passaggio.</p>';
 	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 	wp_nonce_field( 'jef_cache' );
-	echo '<input type="hidden" name="action" value="jef_cache"><p><label for="jef-sito">Regole di questo sito, convertite dai .htaccess</label><br><textarea id="jef-sito" name="regole_sito" rows="5" style="width:100%;max-width:1100px;font-family:monospace">' . esc_textarea( $o['regole_sito'] ) . '</textarea></p><p><button class="button" name="fai" value="regole_sito">Salva le regole del sito</button></p></form>';
-	echo '<p><label for="jef-blocco">Blocco da incollare in Plesk</label><br><textarea id="jef-blocco" readonly rows="12" style="width:100%;max-width:1100px;font-family:monospace" onclick="this.select()">' . esc_textarea( jef_cache_block() ) . '</textarea></p><p>';
-	if ( jef_cache_w3tc_on() ) {
-		jef_cache_button( 'regole_w3tc', 'Fai scrivere a W3TC le regole per nginx' );
+	echo '<input type="hidden" name="action" value="jef_cache"><textarea id="jef-sito" name="regole_sito" aria-label="Regole di questo sito" rows="5" style="width:100%;max-width:1100px;font-family:monospace">' . esc_textarea( $o['regole_sito'] ) . '</textarea><p><button class="button" name="fai" value="regole_sito">Salva e aggiorna il testo</button></p></form>';
+
+	echo '<h3>2. Incolla questo testo in Plesk</h3>';
+	if ( jef_cache_w3tc_on() && ! jef_cache_w3tc_ready() ) {
+		echo '<p><strong>Prima manca un pezzo:</strong> W3 Total Cache non ha ancora scritto le sue regole.</p><p>';
+		jef_cache_button( 'regole_w3tc', 'Fai scrivere le regole a W3 Total Cache', 'button button-primary' );
+		echo '</p>';
+	} else {
+		echo '<p style="max-width:1100px">In Plesk: dominio → Impostazioni Apache e nginx → Direttive nginx aggiuntive. Tieni da parte una copia di quello che c\'è, <strong>sostituisci tutto</strong> con questo testo e premi Applica. Se Plesk segnala un errore, rimetti la copia.</p>';
+		echo '<textarea id="jef-blocco" readonly aria-label="Testo da incollare in Plesk" rows="12" style="width:100%;max-width:1100px;font-family:monospace" onclick="this.select()">' . esc_textarea( jef_cache_block() ) . '</textarea>';
+		echo '<h3>3. Conferma</h3><p>Il pannello prova subito se nginx serve le pagine, e ti avviserà se in futuro il testo cambia.</p><p>';
+		jef_cache_button( 'confermate', 'Ho incollato il testo: controlla', 'button button-primary' );
+		echo '</p>';
 	}
-	jef_cache_button( 'confermate', 'Ho applicato il blocco in Plesk' );
-	jef_cache_button( 'prova', 'Prova se nginx serve le pagine' );
-	echo '</p></div>';
+	echo '</div>';
 }

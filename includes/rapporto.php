@@ -31,7 +31,7 @@ function jef_cache_todo( array $m ) {
 	}
 	$state = jef_cache_block_state();
 	if ( 'attuali' !== $state ) {
-		$t[] = 'mai' === $state ? 'Regole nginx non ancora applicate in Plesk (o non confermate qui).' : 'Le regole nginx sono cambiate: vanno riapplicate in Plesk, altrimenti nginx usa quelle vecchie.';
+		$t[] = 'Regole nginx. ' . jef_cache_block_advice();
 	}
 	$test = jef_cache_nginx_test();
 	if ( true !== $test ) {

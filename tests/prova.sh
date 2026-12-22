@@ -52,9 +52,12 @@ w jef-cache ripristina >/dev/null; e "ritorno ai valori di prima" 3600 "$(w w3-t
 w jef-cache base --applica >/dev/null; blocco
 
 w jef-cache confermate >/dev/null; e "regole confermate" attuali "$(w eval 'echo jef_cache_block_state();')"
-e "nessun file del sito incluso in nginx" 0 "$(grep -c '^ *include' $V)"
-cp nginx.conf /tmp/w3tc.conf; echo 'errore' >> nginx.conf; e "nginx.conf guasto: nginx resta valido" sì "$(nginx -t 2>/dev/null && echo sì)"
-e "W3TC cambia le regole: il pannello avvisa" cambiate "$(w eval 'echo jef_cache_block_state();')"; cat /tmp/w3tc.conf > nginx.conf
+e "regole di W3TC incluse" 1 "$(grep -c '^include .*/nginx.conf";$' $V)"
+cp nginx.conf /tmp/w3tc.conf; echo '# altro' >> nginx.conf; e "W3TC cambia le regole: basta ricaricare" w3tc "$(w eval 'echo jef_cache_block_state();')"; cat /tmp/w3tc.conf > nginx.conf
+opz '["regole_sito"=>jef_cache_site_rules("location = /vecchio { return 301 /nuovo; }\r\ninclude /var/www/x/nginx.conf;\ntry_files \$uri \$uri/ /index.php?\$args;")]'
+e "regole del sito cambiate: da incollare" testo "$(w eval 'echo jef_cache_block_state();')"; blocco
+e "location del sito intatte" 1 "$(w eval 'echo substr_count(jef_cache_site_rules("location /a {\n  try_files \$uri \$uri/ /index.php;\n}\ntry_files \$uri \$uri/ /index.php;"),"try_files");')"
+e "regole del sito in uso, senza righe doppie" "301 nginx 1 1" "$(g $B/vecchio) $(grep -c '^include' $V) $(grep -c '^try_files' $V)"
 
 echo "== misura: 63 pagine, 14 a PHP"
 rm -rf $P/hello-world $C/jef-registro/*; w option delete jef_cache_inizio >/dev/null; sleep 1; w eval 'jef_cache_start();'; sleep 1
@@ -80,6 +83,7 @@ e "indirizzi IP nascosti nel rapporto" "1 0" "$(w jef-cache rapporto > /tmp/r; g
 echo "== bacheca"
 w user create ed ed@example.com --role=editor --user_pass=ed --quiet; entra a; entra ed
 e "amministratore" "200 php" "$(g -b /tmp/a "$B/wp-admin/tools.php?page=jef-cache")"; e "nessun avviso di PHP" 0 "$(grep -cE '<b>(Warning|Fatal error|Deprecated|Notice)' /tmp/o)"
+e "sezione nginx: tre passaggi" 3 "$(grep -oE '<h3>[123]\. ' /tmp/o | wc -l)"
 NN=$(grep -o 'name="_wpnonce" value="[a-z0-9]*"' /tmp/o | head -1 | cut -d'"' -f4)
 e "redattore" "403 php" "$(g -b /tmp/ed "$B/wp-admin/tools.php?page=jef-cache")"; e "senza nonce" "403 php" "$(g -b /tmp/a -d 'action=jef_cache&fai=base' $B/wp-admin/admin-post.php)"
 g -b /tmp/a -d "action=jef_cache&_wpnonce=$NN&fai=correzioni&soglia=85&c404=1" $B/wp-admin/admin-post.php >/dev/null; e "salva le opzioni" "85 1 " "$(w eval 'echo jef_cache_opt("soglia")," ",jef_cache_opt("c404")," ",jef_cache_opt("rest");')"

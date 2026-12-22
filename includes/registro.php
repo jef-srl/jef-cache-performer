@@ -26,7 +26,7 @@ function jef_cache_log( $name, array $fields ) {
 			}
 		}
 	}
-	$fields = array_map( static fn( $f ) => str_replace( '<?', '', preg_replace( '/[\x00-\x1f\x7f]+/', ' ', (string) $f ) ), $fields );
+	$fields = array_map( static fn( $f ) => str_replace( '<', '', preg_replace( '/[\x00-\x1f\x7f]+/', ' ', (string) $f ) ), $fields );
 	@file_put_contents( $file, implode( "\t", $fields ) . "\n", FILE_APPEND | LOCK_EX );
 }
 
@@ -122,7 +122,9 @@ function jef_cache_why( $path, $method, $status, array $args ) {
 		return 'escluso: file statico mancante';
 	}
 	if ( wp_doing_ajax() ) {
-		return 'admin-ajax: ' . substr( preg_replace( '/[^a-z0-9_-]/i', '', is_string( $_REQUEST['action'] ?? '' ) ? $_REQUEST['action'] ?? '' : '' ), 0, 60 );
+		// Solo le azioni che esistono: le altre le inventa chi chiama e riempirebbero il registro di voci.
+		$a = is_string( $_REQUEST['action'] ?? null ) ? $_REQUEST['action'] : '';
+		return 'admin-ajax: ' . ( '' !== $a && ( has_action( 'wp_ajax_' . $a ) || has_action( 'wp_ajax_nopriv_' . $a ) ) ? substr( preg_replace( '/[^a-z0-9_-]/i', '', $a ), 0, 60 ) : 'azione sconosciuta' );
 	}
 	if ( false !== strpos( $path, '/wp-json' ) || isset( $args['rest_route'] ) ) {
 		return 'REST';
@@ -155,7 +157,9 @@ if ( 'cli' !== PHP_SAPI && ! empty( $_SERVER['REQUEST_URI'] ) ) {
 		$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 		$path   = (string) parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH );
 		parse_str( (string) parse_url( $_SERVER['REQUEST_URI'], PHP_URL_QUERY ), $args );
-		$query = $args ? '?' . implode( '&', array_slice( array_keys( $args ), 0, 8 ) ) : '';
+		// Un nome lungo o strano può essere un codice personale (/annulla?CODICE).
+		$names = array_map( static fn( $k ) => preg_match( '/^[\w.-]{1,40}$/D', (string) $k ) ? $k : '[nome nascosto]', array_slice( array_keys( $args ), 0, 8 ) );
+		$query = $names ? '?' . implode( '&', $names ) : '';
 		$ms    = (int) ( 1000 * ( microtime( true ) - (float) ( $_SERVER['REQUEST_TIME_FLOAT'] ?? microtime( true ) ) ) );
 		$sonda = false !== strpos( $_SERVER['HTTP_USER_AGENT'] ?? '', 'JefSonda' ) ? 'sonda' : '';
 		// Stato: http_response_code() può essere false se la risposta non è mai partita.

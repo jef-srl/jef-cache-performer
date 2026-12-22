@@ -161,7 +161,9 @@ function jef_cache_slice( $from, $to ) {
 		$s['log']['maiuscole'] = max( 0, $s['log']['maiuscole'] - $pup );
 	}
 	uasort( $s['url'], static fn( $a, $b ) => $b[1] <=> $a[1] );
-	$s['url'] = array_slice( $s['url'], 0, 25, true );
+	uasort( $s['motivi'], static fn( $a, $b ) => $b[1] <=> $a[1] );
+	$s['url']    = array_slice( $s['url'], 0, 25, true );
+	$s['motivi'] = array_slice( $s['motivi'], 0, 60, true );
 	return $s;
 }
 

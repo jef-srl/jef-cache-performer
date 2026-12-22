@@ -33,7 +33,7 @@ function jef_cache_rmdir( $dir ) {
 }
 
 /** Vero se c'è posto per un altro file. Il contatore è la dimensione di un file, un byte per voce. */
-function jef_cache_room( $type ) {
+function jef_cache_room( $type, $weight = 1 ) {
 	$dir = JEF_CACHE_FILE . '/' . $type;
 	if ( ! is_dir( $dir ) && ! @mkdir( $dir, 0755, true ) && ! is_dir( $dir ) ) {
 		return false;
@@ -42,7 +42,7 @@ function jef_cache_room( $type ) {
 	if ( (int) @filesize( $dir . '/_conta' ) >= JEF_CACHE_MAX ) {
 		return false;
 	}
-	return false !== @file_put_contents( $dir . '/_conta', '.', FILE_APPEND );
+	return false !== @file_put_contents( $dir . '/_conta', str_repeat( '.', $weight ), FILE_APPEND );
 }
 
 function jef_cache_write( $file, $data ) {
@@ -73,6 +73,15 @@ function jef_cache_anon() {
 		|| ! empty( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) || ! empty( $_SERVER['PHP_AUTH_USER'] ) || ! empty( $_SERVER['HTTP_ORIGIN'] ) ) {
 		return false;
 	}
+	// Ciò che cambia la risposta ma non l'indirizzo: la copia finirebbe a tutti gli altri.
+	foreach ( array( 'HTTP_X_HTTP_METHOD_OVERRIDE', 'HTTP_X_HTTP_METHOD', 'HTTP_X_ORIGINAL_URL', 'HTTP_X_REWRITE_URL', 'HTTP_TRANSFER_ENCODING', 'CONTENT_LENGTH' ) as $k ) {
+		if ( ! empty( $_SERVER[ $k ] ) ) {
+			return false;
+		}
+	}
+	if ( isset( $_SERVER['HTTP_X_FORWARDED_HOST'] ) && strtolower( $_SERVER['HTTP_X_FORWARDED_HOST'] ) !== jef_cache_host() ) {
+		return false;
+	}
 	return ! preg_grep( '/^(wordpress_logged_in|wp-postpass|comment_author|w3tc_logged_out|woocommerce_items_in_cart|wp_woocommerce_session)/i', array_keys( $_COOKIE ) );
 }
 
@@ -85,7 +94,7 @@ function jef_cache_capture( $status, callable $save ) {
 			return $buffer;
 		}
 		$body .= $buffer;
-		if ( ( $phase & PHP_OUTPUT_HANDLER_FINAL ) && $status === http_response_code() && '' !== $body ) {
+		if ( ( $phase & PHP_OUTPUT_HANDLER_FINAL ) && $status === http_response_code() && '' !== $body && ! isset( $_COOKIE[ session_name() ] ) ) {
 			// WordPress manda "no-store" su ogni 404: lì contano solo i cookie.
 			$stop = '#^(Set-Cookie|Content-Encoding|Location):' . ( 404 === $status ? '' : '|^Cache-Control:.*(no-store|private)' ) . '#i';
 			foreach ( headers_list() as $h ) {
@@ -130,7 +139,7 @@ function jef_cache_rest_key( $path, array $args ) {
 		}
 		ksort( $args );
 		// Un sito può restringere ancora (per esempio le date di un calendario).
-		return apply_filters( 'jef_cache_rest_ok', true, $route, $args ) ? $path . '?' . http_build_query( $args ) : null;
+		return apply_filters( 'jef_cache_rest_ok', true, $route, $args ) ? $route . ' ' . $path . '?' . http_build_query( $args ) : null;
 	}
 	return null;
 }
@@ -215,15 +224,18 @@ function jef_cache_404() {
 		}
 		exit;
 	}
-	add_action( 'template_redirect', static function () use ( $file, $host ) {
+	add_action( 'template_redirect', static function () use ( $file, $host, $uri ) {
 		if ( ! is_404() || 'GET' !== $_SERVER['REQUEST_METHOD'] || strlen( basename( $file ) ) > 230 ) {
 			return;
 		}
-		// Una sola pagina 404 per lingua: gli altri indirizzi sono collegamenti allo stesso file.
-		$corpo = JEF_CACHE_FILE . '/404/_corpo/' . md5( $host . get_locale() ) . '.html';
-		jef_cache_capture( 404, static function ( $body ) use ( $file, $corpo ) {
+		jef_cache_capture( 404, static function ( $body ) use ( $file, $host, $uri ) {
+			// Una sola pagina 404 per lingua: gli altri indirizzi sono collegamenti allo stesso file. Se però la
+			// pagina riporta l'indirizzo richiesto, la copia vale solo per quello e occupa dieci posti.
+			$name  = trim( $uri[0], '/' );
+			$own   = '' !== $name && ( false !== stripos( $body, $name ) || false !== stripos( $body, rawurldecode( $name ) ) );
+			$corpo = JEF_CACHE_FILE . '/404/_corpo/' . md5( $host . get_locale() . ( $own ? $uri[0] : '' ) ) . '.html';
 			// Tra una richiesta e l'altra la cache può essere stata svuotata: si ricontrolla ora.
-			if ( false === stripos( $body, '</html>' ) || ! jef_cache_room( '404' ) ) {
+			if ( false === stripos( $body, '</html>' ) || ! jef_cache_room( '404', $own ? 10 : 1 ) ) {
 				return;
 			}
 			if ( ! is_file( $corpo ) || filemtime( $corpo ) < time() - JEF_CACHE_TTL ) {
@@ -249,11 +261,17 @@ if ( 'cli' !== PHP_SAPI && ! empty( $_SERVER['REQUEST_URI'] ) && ! wp_doing_cron
 	}
 	// Sessione aperta a tutti da un plugin: chi non ne ha una non riceve cookie né "no-store".
 	if ( jef_cache_opt( 'sessione' ) && ! is_admin() && PHP_SESSION_NONE === session_status() ) {
-		session_cache_limiter( '' );
 		if ( ! isset( $_COOKIE[ session_name() ] ) ) {
+			session_cache_limiter( '' );
 			ini_set( 'session.use_trans_sid', '0' );
 			ini_set( 'session.use_cookies', '0' );
 		}
+		// Chi una sessione ce l'ha può vedere dati suoi: la sua pagina non va salvata per gli altri.
+		add_action( 'template_redirect', static function () {
+			if ( isset( $_COOKIE[ session_name() ] ) && ! defined( 'DONOTCACHEPAGE' ) ) {
+				define( 'DONOTCACHEPAGE', true );
+			}
+		}, -9999 );
 	}
 	// nginx non guarda l'età dei file, e una pagina prima inesistente può nascere da un redirect o da un'opzione:
 	// ogni salvataggio in bacheca svuota REST e 404, che si rifanno in fretta.

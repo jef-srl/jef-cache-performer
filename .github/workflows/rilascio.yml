@@ -1,0 +1,30 @@
+name: Rilascio
+
+# git tag v1.2.3 && git push origin v1.2.3
+# Un tag con il trattino (v1.2.3-beta) crea una versione di prova, che i siti non vedono.
+on:
+  push:
+    tags: ['v*.*.*']
+
+jobs:
+  prove:
+    uses: ./.github/workflows/prove.yml
+    permissions:
+      contents: read
+
+  rilascio:
+    needs: prove
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: composer install --no-dev --no-interaction --prefer-dist
+      - name: Crea jef-cache.zip e info.json
+        run: scripts/pacchetto.sh dist "${GITHUB_REF_NAME#v}"
+      - name: Pubblica
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_REF_NAME" in *-*) tipo=--prerelease ;; *) tipo=--latest ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/jef-cache.zip dist/info.json --title "$GITHUB_REF_NAME" --generate-notes --verify-tag "$tipo"

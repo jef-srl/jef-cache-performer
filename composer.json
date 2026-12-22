@@ -1,0 +1,13 @@
+{
+  "name": "jef-srl/jef-cache",
+  "description": "Misura e migliora la cache statica di WordPress con W3 Total Cache e nginx",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=7.4",
+    "yahnis-elsts/plugin-update-checker": "^6.0"
+  },
+  "config": {
+    "platform": { "php": "7.4" }
+  }
+}

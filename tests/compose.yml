@@ -1,0 +1,10 @@
+services:
+  db:
+    image: mariadb:11.8
+    environment: { MARIADB_ROOT_PASSWORD: prova, MARIADB_DATABASE: wp }
+    tmpfs: /var/lib/mysql
+    healthcheck: { test: [CMD, healthcheck.sh, --connect, --innodb_initialized], interval: 2s, retries: 60 }
+  sito:
+    build: { context: ., args: { PHP: "${PHP:-8.3}" } }
+    depends_on: { db: { condition: service_healthy } }
+    volumes: [ "..:/repo:ro" ]

@@ -1,0 +1,27 @@
+name: Prove
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  schedule:
+    - cron: '0 5 * * 1' # ogni lunedì, con le ultime versioni di WordPress e W3 Total Cache
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.3', '8.5']
+    steps:
+      - uses: actions/checkout@v7
+      - run: composer install --no-dev --no-interaction --prefer-dist
+      - run: tests/run.sh
+        env:
+          PHP: ${{ matrix.php }}

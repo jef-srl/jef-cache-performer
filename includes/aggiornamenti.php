@@ -9,8 +9,8 @@ defined( 'ABSPATH' ) || exit;
 if ( is_file( dirname( __DIR__ ) . '/vendor/autoload.php' ) ) {
 	require_once dirname( __DIR__ ) . '/vendor/autoload.php';
 	\YahnisElsts\PluginUpdateChecker\v6\PucFactory::buildUpdateChecker(
-		defined( 'JEF_CACHE_INFO_URL' ) ? JEF_CACHE_INFO_URL : 'https://github.com/jef-srl/jef-cache-performer/releases/latest/download/info.json',
-		dirname( __DIR__ ) . '/jef-cache-performer.php',
-		'jef-cache-performer'
+		defined( 'JEF_CACHE_INFO_URL' ) ? JEF_CACHE_INFO_URL : 'https://github.com/jef-srl/jef-cache-tuner/releases/latest/download/info.json',
+		dirname( __DIR__ ) . '/jef-cache-tuner.php',
+		'jef-cache-tuner'
 	);
 }

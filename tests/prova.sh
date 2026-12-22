@@ -21,7 +21,7 @@ w core install --url=$B --title=T --admin_user=a --admin_password=a --admin_emai
 w rewrite structure '/%postname%/' --quiet; w config set DISABLE_WP_CRON true --raw --quiet
 w plugin install w3-total-cache --activate --quiet; w plugin is-active w3-total-cache || { echo 'Installazione di WordPress o W3TC fallita'; exit 1; }; w post generate --count=10 --quiet
 bash /repo/scripts/pacchetto.sh /tmp/dist > /tmp/versione; chmod -R a+rX /tmp/dist; e "pacchetto creato" "" "$(sed 's/[0-9.]//g' /tmp/versione)"
-w plugin install /tmp/dist/jef-cache-performer.zip --activate --quiet
+w plugin install /tmp/dist/jef-cache-tuner.zip --activate --quiet
 e "mini mu-plugin installato" sì "$(cmp -s wp-content/mu-plugins/00-jef-cache.php /repo/mu/00-jef-cache.php && echo sì)"
 modo.sh nginx; cat > wp-content/mu-plugins/zz-prova.php <<'X'
 <?php // comportamenti da plugin difettosi, accesi da un file
@@ -105,19 +105,19 @@ c $B/sample-page; A=$(ls $P/sample-page 2>/dev/null | grep -c 'html$'); w post u
 w rewrite structure '/%postname%/' --quiet
 
 echo "== aggiornamento, disattivazione, eliminazione"
-mkdir -p /tmp/n /tmp/repo2 && cp -r /repo/{jef-cache-performer.php,uninstall.php,includes,mu,nginx,vendor,scripts} /tmp/repo2/; sed -i -E 's/^( \* Version: +).*/\199.0.0/' /tmp/repo2/jef-cache-performer.php; sed -i -E "s/(JEF_CACHE_VER +?= ')[^']+/\199.0.0/" /tmp/repo2/includes/avvio.php; echo '// nuovo' >> /tmp/repo2/mu/00-jef-cache.php
-bash /tmp/repo2/scripts/pacchetto.sh /tmp/n >/dev/null; mkdir -p agg; cp /tmp/n/* agg/; sed -i "s#https://github.com/jef-srl/jef-cache-performer/releases/download/v99.0.0#$B/agg#" agg/info.json; chown -R sito: agg
+mkdir -p /tmp/n /tmp/repo2 && cp -r /repo/{jef-cache-tuner.php,uninstall.php,includes,mu,nginx,vendor,scripts} /tmp/repo2/; sed -i -E 's/^( \* Version: +).*/\199.0.0/' /tmp/repo2/jef-cache-tuner.php; sed -i -E "s/(JEF_CACHE_VER +?= ')[^']+/\199.0.0/" /tmp/repo2/includes/avvio.php; echo '// nuovo' >> /tmp/repo2/mu/00-jef-cache.php
+bash /tmp/repo2/scripts/pacchetto.sh /tmp/n >/dev/null; mkdir -p agg; cp /tmp/n/* agg/; sed -i "s#https://github.com/jef-srl/jef-cache-tuner/releases/download/v99.0.0#$B/agg#" agg/info.json; chown -R sito: agg
 w config set JEF_CACHE_INFO_URL $B/agg/info.json --quiet
 echo '<?php add_filter("https_ssl_verify","__return_false"); add_filter("https_local_ssl_verify","__return_false"); add_filter("http_request_host_is_external","__return_true"); add_filter("http_request_args",function($a){ $a["sslverify"]=false; return $a; });' > wp-content/mu-plugins/zz-ssl.php
-w transient delete update_plugins --network >/dev/null; w option delete external_updates-jef-cache-performer >/dev/null; w eval 'wp_update_plugins();'
-e "WordPress vede la versione nuova" 99.0.0 "$(w plugin list --name=jef-cache-performer --field=update_version)"
-e "aggiornamenti automatici attivabili" "Success: Enabled 1 of 1 plugin auto-updates." "$(w plugin auto-updates enable jef-cache-performer)"
-w plugin update jef-cache-performer >/dev/null; e "aggiornato e ancora attivo" "99.0.0 active" "$(w plugin list --name=jef-cache-performer --fields=version,status --format=csv | tail -1 | tr ',' ' ')"
+w transient delete update_plugins --network >/dev/null; w option delete external_updates-jef-cache-tuner >/dev/null; w eval 'wp_update_plugins();'
+e "WordPress vede la versione nuova" 99.0.0 "$(w plugin list --name=jef-cache-tuner --field=update_version)"
+e "aggiornamenti automatici attivabili" "Success: Enabled 1 of 1 plugin auto-updates." "$(w plugin auto-updates enable jef-cache-tuner)"
+w plugin update jef-cache-tuner >/dev/null; e "aggiornato e ancora attivo" "99.0.0 active" "$(w plugin list --name=jef-cache-tuner --fields=version,status --format=csv | tail -1 | tr ',' ' ')"
 c -b /tmp/a $B/wp-admin/; e "mini mu-plugin aggiornato da solo" 1 "$(grep -c '// nuovo' wp-content/mu-plugins/00-jef-cache.php)"
 e "sito a posto dopo l'aggiornamento" "200 php" "$(g "$B/?s=fine")"
-c $B/zz/; w plugin deactivate jef-cache-performer --quiet; e "disattivato: via mu-plugin e copie" "0 0" "$(ls wp-content/mu-plugins/00-jef-cache.php 2>/dev/null | wc -l) $(ls -d $C/jef/404 2>/dev/null | wc -l)"
+c $B/zz/; w plugin deactivate jef-cache-tuner --quiet; e "disattivato: via mu-plugin e copie" "0 0" "$(ls wp-content/mu-plugins/00-jef-cache.php 2>/dev/null | wc -l) $(ls -d $C/jef/404 2>/dev/null | wc -l)"
 e "sito a posto da disattivato" "200 php" "$(g "$B/?s=fine")"
-w plugin uninstall jef-cache-performer --quiet; e "eliminato: nessun residuo" "0 0" "$(ls -d $C/jef $C/jef-registro 2>/dev/null | wc -l) $(w option list --search='jef_cache*' --format=count)"
+w plugin uninstall jef-cache-tuner --quiet; e "eliminato: nessun residuo" "0 0" "$(ls -d $C/jef $C/jef-registro 2>/dev/null | wc -l) $(w option list --search='jef_cache*' --format=count)"
 
 fi
 

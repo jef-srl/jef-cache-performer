@@ -1,5 +1,5 @@
 {
-  "name": "jef-srl/jef-cache-performer",
+  "name": "jef-srl/jef-cache-tuner",
   "description": "Misura e migliora la cache statica di WordPress con W3 Total Cache e nginx",
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",

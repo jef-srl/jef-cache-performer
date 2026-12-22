@@ -15,7 +15,7 @@ function jef_cache_todo( array $m ) {
 		return array( 'W3 Total Cache non è attivo: installarlo e attivarlo.' );
 	}
 	if ( ! jef_cache_mu_ok() ) {
-		$t[] = 'Il file mu-plugins/00-jef-cache.php manca e non si può scrivere: misura e correzioni sono incomplete. Rendere scrivibile wp-content/mu-plugins, poi disattivare e riattivare JEF Cache Performer.';
+		$t[] = 'Il file mu-plugins/00-jef-cache.php manca e non si può scrivere: misura e correzioni sono incomplete. Rendere scrivibile wp-content/mu-plugins, poi disattivare e riattivare JEF Cache Tuner.';
 	}
 	$soft = $_SERVER['SERVER_SOFTWARE'] ?? '';
 	if ( false !== stripos( $soft, 'apache' ) ) {

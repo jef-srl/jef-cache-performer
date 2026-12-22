@@ -31,6 +31,7 @@ modo.sh nginx; cat > wp-content/mu-plugins/zz-prova.php <<'X'
 add_action('rest_api_init',function(){ register_rest_route('prova/v1','/lista',['methods'=>'GET','permission_callback'=>'__return_true','callback'=>fn($r)=>['ora'=>microtime(true)]]); });
 if(is_file(ABSPATH.'sessione')) add_action('init',function(){ @session_start(); });
 if(($_GET['blocca']??'')==='1'){ http_response_code(429); exit; }
+if(($_GET['blocca']??'')==='410'){ http_response_code(410); exit; }
 add_action('wp_footer',function(){ echo '<i id="n">'.wp_create_nonce('x').'</i>'; });
 add_action('rest_api_init',function(){ foreach(['eco','altra'] as $n) register_rest_route('prova/v1','/'.$n,['methods'=>'GET, POST','permission_callback'=>'__return_true','callback'=>fn($r)=>['r'=>$n,'m'=>$r->get_method(),'p'=>$r->get_params()]]); });
 if(is_file(ABSPATH.'riflette')) add_action('wp_footer',function(){ if(isset($_GET['chi'])) $_SESSION['chi']=$_GET['chi']; echo 'chi='.($_SESSION['chi']??'').' url='.rawurldecode($_SERVER['REQUEST_URI']).' host='.($_SERVER['HTTP_X_FORWARDED_HOST']??''); });
@@ -54,7 +55,7 @@ w jef-cache base --applica >/dev/null; blocco
 w jef-cache confermate >/dev/null; e "regole confermate" attuali "$(w eval 'echo jef_cache_block_state();')"
 e "regole di W3TC incluse" 1 "$(grep -c '^include .*/nginx.conf";$' $V)"
 cp nginx.conf /tmp/w3tc.conf; echo '# altro' >> nginx.conf; e "W3TC cambia le regole: basta ricaricare" w3tc "$(w eval 'echo jef_cache_block_state();')"; cat /tmp/w3tc.conf > nginx.conf
-opz '["regole_sito"=>jef_cache_site_rules("location = /vecchio { return 301 /nuovo; }\r\ninclude /var/www/x/nginx.conf;\ntry_files \$uri \$uri/ /index.php?\$args;")]'
+opz '["regole_sito"=>jef_cache_site_rules("location = /vecchio { return 301 /nuovo; }\r\nlocation = /spam { return 410; }\r\ninclude /var/www/x/nginx.conf;\ntry_files \$uri \$uri/ /index.php?\$args;")]'
 e "regole del sito cambiate: da incollare" testo "$(w eval 'echo jef_cache_block_state();')"; blocco
 e "location del sito intatte" 1 "$(w eval 'echo substr_count(jef_cache_site_rules("location /a {\n  try_files \$uri \$uri/ /index.php;\n}\ntry_files \$uri \$uri/ /index.php;"),"try_files");')"
 e "regole del sito in uso, senza righe doppie" "301 nginx 1 1" "$(g $B/vecchio) $(grep -c '^include' $V) $(grep -c '^try_files' $V)"
@@ -64,14 +65,15 @@ rm -rf $P/hello-world $C/jef-registro/*; w option delete jef_cache_inizio >/dev/
 for i in $(seq 40); do c $B/hello-world/; done; for i in $(seq 10); do c "$B/hello-world/?gclid=$i"; done
 for i in 1 2 3; do c "$B/?s=ciao"; c $B/non-esiste-$i/; c $B/Hello-World/; done
 for i in 1 2; do c $B/wp-json/wp/v2/posts; c "$B/wp-admin/admin-ajax.php?action=prova"; done
-c -H 'Cookie: wordpress_logged_in_x=1' $B/; c $B/wp-login.php; c $B/wp-includes/css/dashicons.min.css; c $B/.env; c -A JefSonda $B/; sleep 1
+c -H 'Cookie: wordpress_logged_in_x=1' $B/; c $B/wp-login.php; c $B/wp-includes/css/dashicons.min.css; c $B/.env; c $B/spam; c -A JefSonda $B/; sleep 1
 M='$m=jef_cache_measure(1); echo $m["tot"]," ",$m["php"]," ",$m["pct"]??"-";'
 e "percentuale" "63 14 77.8" "$(w eval "$M")"
 c "$B/?blocca=1"; sleep 1; e "vede le richieste bloccate da altri mu-plugin" "64 15 76.6" "$(w eval "$M")"
+c "$B/?blocca=410"; sleep 1; e "410: da nginx fuori dal totale, da PHP nel conto" "65 16 75.4" "$(w eval "$M")"
 for f in access_ssl_log; do cat $L/$f >> $L/$f.processed; : > $L/$f; ln -f $L/$f.processed /var/www/vhosts/test.local/logs/$f.processed; done; chmod 644 $L/*
-c "$B/?s=y"; sleep 1; e "dopo la rotazione dei log" "65 16 75.4" "$(w eval "$M")"
+c "$B/?s=y"; sleep 1; e "dopo la rotazione dei log" "66 17 74.2" "$(w eval "$M")"
 # le 3 con maiuscole si vedono solo dai log
-chmod 600 $L/*; e "log non leggibili: nessuna percentuale" "0 13 -" "$(w eval "$M")"; chmod 644 $L/*
+chmod 600 $L/*; e "log non leggibili: nessuna percentuale" "0 14 -" "$(w eval "$M")"; chmod 644 $L/*
 
 echo "== .htaccess"
 mkdir -p wp-content/uploads/allegati; echo x > wp-content/uploads/allegati/cv.pdf; printf 'Order deny,allow\nDeny from all\n' > wp-content/uploads/allegati/.htaccess

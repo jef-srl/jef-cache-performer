@@ -111,7 +111,7 @@ function jef_cache_count( $from, $to ) {
 				continue;
 			}
 			++$sum[ $group ]['tot'];
-			if ( '403' === $m[3] || '444' === $m[3] ) {
+			if ( in_array( $m[3], array( '403', '410', '444' ), true ) ) {
 				++$sum[ $group ]['bloccate'];
 			} elseif ( '200' === $m[3] && 'GET' === $m[1] && preg_match( '/[A-Z]/', $path ) ) {
 				++$sum[ $group ]['maiuscole'];
@@ -130,7 +130,7 @@ function jef_cache_count( $from, $to ) {
 /** Un'ora (o un intervallo) di misura. */
 function jef_cache_slice( $from, $to ) {
 	$s = array( 'php' => 0, 'leggero' => 0, 'ms' => 0, 'esclusi' => 0, 'motivi' => array(), 'url' => array(), 'log' => jef_cache_count( $from, $to ) );
-	$p403 = 0;
+	$pbl  = 0;
 	$pup  = 0;
 	foreach ( jef_cache_read( 'php', $from, $to ) as $r ) {
 		if ( count( $r ) < 7 || 'sonda' === $r[6] ) {
@@ -150,14 +150,14 @@ function jef_cache_slice( $from, $to ) {
 		}
 		++$s['php'];
 		$s['leggero'] += (int) ( 0 === strpos( $why, 'PHP leggero' ) );
-		$p403         += (int) ( '403' === $status );
+		$pbl          += (int) in_array( $status, array( '403', '410' ), true );
 		$pup          += (int) ( '200' === $status && 'GET' === $r[1] && preg_match( '/[A-Z]/', $path ) );
 		$s['url'][ $url ][0] = ( $s['url'][ $url ][0] ?? 0 ) + 1;
 		$s['url'][ $url ][1] = ( $s['url'][ $url ][1] ?? 0 ) + $ms;
 	}
 	if ( $s['log'] ) {
-		// Bloccate da nginx: non sono pagine servite. Maiuscole: W3TC le serve da PHP prima dei mu-plugin.
-		$s['log']['bloccate']  = max( 0, $s['log']['bloccate'] - $p403 );
+		// Bloccate da nginx (403, 410, 444): non sono pagine servite. Maiuscole: W3TC le serve da PHP prima dei mu-plugin.
+		$s['log']['bloccate']  = max( 0, $s['log']['bloccate'] - $pbl );
 		$s['log']['maiuscole'] = max( 0, $s['log']['maiuscole'] - $pup );
 	}
 	uasort( $s['url'], static fn( $a, $b ) => $b[1] <=> $a[1] );

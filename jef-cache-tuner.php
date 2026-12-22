@@ -1,10 +1,10 @@
 <?php
 /**
- * Plugin Name:       JEF Cache Performer
- * Plugin URI:        https://github.com/jef-srl/jef-cache-performer
- * Update URI:        https://github.com/jef-srl/jef-cache-performer
+ * Plugin Name:       JEF Cache Tuner
+ * Plugin URI:        https://github.com/jef-srl/jef-cache-tuner
+ * Update URI:        https://github.com/jef-srl/jef-cache-tuner
  * Description:       Misura quante pagine nginx serve senza PHP, spiega perché le altre arrivano a PHP e offre le correzioni, tutte spente all'inizio. Pannello in Strumenti → Cache statica. Lavora con W3 Total Cache (Disk: Enhanced).
- * Version:           0.9.1
+ * Version:           0.9.2
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            JEF

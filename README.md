@@ -1,4 +1,4 @@
-# JEF Cache Performer
+# JEF Cache Tuner
 
 Plugin WordPress che misura quante pagine nginx serve senza PHP, spiega perché le altre arrivano a PHP e offre le correzioni. Lavora con W3 Total Cache (Disk: Enhanced) su server nginx, in particolare Plesk.
 
@@ -6,7 +6,7 @@ La guida passo per passo è nelle skill `/wp:configure-nginx` e `/wp:configure-c
 
 ## Installazione
 
-1. Scarica `jef-cache-performer.zip` dall'[ultimo rilascio](https://github.com/jef-srl/jef-cache-performer/releases/latest).
+1. Scarica `jef-cache-tuner.zip` dall'[ultimo rilascio](https://github.com/jef-srl/jef-cache-tuner/releases/latest).
 2. WordPress → Plugin → Aggiungi → Carica plugin, poi attiva.
 3. Strumenti → Cache statica.
 
@@ -18,7 +18,7 @@ Richiede WordPress 6.2 e PHP 7.4. Non supporta il multisite. Non sono stati prov
 
 ## Aggiornamenti
 
-I siti controllano ogni 12 ore `info.json` dell'ultimo rilascio e mostrano l'aggiornamento tra quelli normali di WordPress. Per farli partire da soli: Plugin → JEF Cache Performer → "Attiva gli aggiornamenti automatici". I rilasci devono essere scaricabili senza accesso.
+I siti controllano ogni 12 ore `info.json` dell'ultimo rilascio e mostrano l'aggiornamento tra quelli normali di WordPress. Per farli partire da soli: Plugin → JEF Cache Tuner → "Attiva gli aggiornamenti automatici". I rilasci devono essere scaricabili senza accesso.
 
 ## Dati
 
@@ -40,11 +40,12 @@ PHP=8.5 tests/run.sh     # con un'altra versione di PHP
 | `includes/htaccess.php`, `includes/regole.php`, `nginx/` | inventario dei `.htaccess` e blocco nginx |
 | `mu/` | il mini mu-plugin |
 
-## Rilasciare
+## Contribuire e rilasciare
 
-1. Aggiorna la versione in `jef-cache-performer.php` **e** in `includes/avvio.php`.
-2. Commit su `main`, poi `git tag v1.2.3 && git push origin v1.2.3`.
+Il codice è pubblico, ma scrive solo il team JEF. Ogni modifica passa da una pull request verso `main`, che si può unire solo con le prove superate.
 
-L'action ripete tutte le prove, controlla che le versioni coincidano e pubblica il rilascio. **Un rilascio arriva da solo sui siti con gli aggiornamenti automatici**: per provarlo prima usa un tag con il trattino (`v1.2.3-beta`, stessa versione nei file), che i siti non vedono.
+Per rilasciare, nella stessa pull request aggiorna la versione in `jef-cache-tuner.php` **e** in `includes/avvio.php`. Al merge l'action ripete le prove, controlla che le due versioni coincidano, crea il tag e pubblica. Se la versione non cambia non pubblica nulla.
+
+**Un rilascio arriva da solo sui siti con gli aggiornamenti automatici**: nella revisione guarda soprattutto permessi, nonce, dati in ingresso, escape e file scritti. Per provarlo prima usa una versione con il trattino (`1.2.3-beta`), che i siti non vedono.
 
 Progetto indipendente, non affiliato a W3 Total Cache o BoldGrid. Licenza GPL-2.0-or-later.

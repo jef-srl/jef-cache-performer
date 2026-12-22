@@ -1,30 +1,53 @@
 name: Rilascio
 
-# git tag v1.2.3 && git push origin v1.2.3
-# Un tag con il trattino (v1.2.3-beta) crea una versione di prova, che i siti non vedono.
+# Parte a ogni merge su main e pubblica solo se la versione del plugin è nuova.
+# Una versione con il trattino (1.2.3-beta) è di prova: i siti non la vedono.
 on:
   push:
-    tags: ['v*.*.*']
+    branches: [main]
+
+concurrency: rilascio
+
+permissions:
+  contents: read
 
 jobs:
+  versione:
+    runs-on: ubuntu-latest
+    outputs:
+      nuova: ${{ steps.v.outputs.nuova }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: |
+          v=$(sed -nE 's/^ \* Version: +//p' jef-cache-tuner.php)
+          esito=0; git ls-remote --exit-code --tags origin "refs/tags/v$v" || esito=$?
+          case $esito in
+            0) echo "La versione $v è già pubblicata: nessun rilascio." ;;
+            2) echo "nuova=$v" >> "$GITHUB_OUTPUT" ;;
+            *) exit 1 ;;
+          esac
+
   prove:
+    needs: versione
+    if: needs.versione.outputs.nuova != ''
     uses: ./.github/workflows/prove.yml
-    permissions:
-      contents: read
 
   rilascio:
-    needs: prove
+    needs: [versione, prove]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      VERSIONE: ${{ needs.versione.outputs.nuova }}
     steps:
       - uses: actions/checkout@v7
       - run: composer install --no-dev --no-interaction --prefer-dist
-      - name: Crea jef-cache-performer.zip e info.json
-        run: scripts/pacchetto.sh dist "${GITHUB_REF_NAME#v}"
+      - name: Crea jef-cache-tuner.zip e info.json
+        run: scripts/pacchetto.sh dist "$VERSIONE"
       - name: Pubblica
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          case "$GITHUB_REF_NAME" in *-*) tipo=--prerelease ;; *) tipo=--latest ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/jef-cache-performer.zip dist/info.json --title "$GITHUB_REF_NAME" --generate-notes --verify-tag "$tipo"
+          case "$VERSIONE" in *-*) tipo=--prerelease ;; *) tipo=--latest ;; esac
+          gh release create "v$VERSIONE" dist/jef-cache-tuner.zip dist/info.json --target "$GITHUB_SHA" --title "v$VERSIONE" --generate-notes "$tipo"

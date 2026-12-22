@@ -51,6 +51,11 @@ for u in nginx.conf .env wp-config.php wp-content/debug.log wp-content/uploads/x
 w jef-cache ripristina >/dev/null; e "ritorno ai valori di prima" 3600 "$(w w3-total-cache option get pgcache.lifetime)"
 w jef-cache base --applica >/dev/null; blocco
 
+w jef-cache confermate >/dev/null; e "regole confermate" attuali "$(w eval 'echo jef_cache_block_state();')"
+e "nessun file del sito incluso in nginx" 0 "$(grep -c '^ *include' $V)"
+cp nginx.conf /tmp/w3tc.conf; echo 'errore' >> nginx.conf; e "nginx.conf guasto: nginx resta valido" sì "$(nginx -t 2>/dev/null && echo sì)"
+e "W3TC cambia le regole: il pannello avvisa" cambiate "$(w eval 'echo jef_cache_block_state();')"; cat /tmp/w3tc.conf > nginx.conf
+
 echo "== misura: 63 pagine, 14 a PHP"
 rm -rf $P/hello-world $C/jef-registro/*; w option delete jef_cache_inizio >/dev/null; sleep 1; w eval 'jef_cache_start();'; sleep 1
 for i in $(seq 40); do c $B/hello-world/; done; for i in $(seq 10); do c "$B/hello-world/?gclid=$i"; done

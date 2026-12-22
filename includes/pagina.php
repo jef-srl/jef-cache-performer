@@ -175,7 +175,7 @@ function jef_cache_page() {
 	echo '</p>';
 
 	$state = array( 'mai' => 'mai confermate', 'cambiate' => 'CAMBIATE dopo l\'ultima conferma: vanno riapplicate', 'attuali' => 'aggiornate' );
-	echo '<h2>Regole nginx</h2><p>Stato: <strong>' . esc_html( $state[ jef_cache_block_state() ] ) . '</strong>. Serve un amministratore di Plesk: dominio → Impostazioni Apache e nginx → Direttive nginx aggiuntive. Il blocco sostituisce quelli di JEF e W3TC già presenti.</p>';
+	echo '<h2>Regole nginx</h2><p>Stato: <strong>' . esc_html( $state[ jef_cache_block_state() ] ) . '</strong>. Serve un amministratore di Plesk: dominio → Impostazioni Apache e nginx → Direttive nginx aggiuntive. Il blocco sostituisce quelli di JEF e W3TC già presenti, compreso un eventuale <code>include</code> di nginx.conf. Le regole di W3TC sono copiate qui dentro: quando cambiano, il blocco va incollato di nuovo.</p>';
 	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 	wp_nonce_field( 'jef_cache' );
 	echo '<input type="hidden" name="action" value="jef_cache"><p><label for="jef-sito">Regole di questo sito, convertite dai .htaccess</label><br><textarea id="jef-sito" name="regole_sito" rows="5" style="width:100%;max-width:1100px;font-family:monospace">' . esc_textarea( $o['regole_sito'] ) . '</textarea></p><p><button class="button" name="fai" value="regole_sito">Salva le regole del sito</button></p></form>';
